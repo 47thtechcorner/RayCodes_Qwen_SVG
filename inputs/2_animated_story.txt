@@ -1,0 +1,5 @@
+Draw a detailed, cozy night-time coding studio scene in a single animated SVG file:
+- Show a coder sitting at a desk with a glowing monitor, a steaming coffee mug, and warm hanging lamps.
+- Add a large window looking out at a night city street with a bus driving past.
+- Animate the coder blinking, coffee steam rising, and the bus moving smoothly across the window.
+- Include editable bottom subtitles and a gentle chime sound when clicked.

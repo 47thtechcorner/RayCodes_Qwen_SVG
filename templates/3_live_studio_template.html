@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qwen-SVG Live Code &amp; Motion Studio</title>
+  <style>
+    :root {
+      --bg: #070913; --surface: #0f1428; --panel: #090d1e; --border: rgba(109, 94, 245, 0.3);
+      --accent: #6d5ef5; --teal: #2dd4bf; --gold: #ffd400; --text: #f8fafc; --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 12% 10%, rgba(109, 94, 245, 0.16), transparent 45%), var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 24px; line-height: 1.5;
+    }
+    .wrap { max-width: 1360px; margin: 0 auto; display: grid; gap: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 22px;
+    }
+    h1 { font-size: 22px; font-weight: 800; }
+    h1 span { color: var(--gold); }
+    .pill {
+      font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+      background: rgba(45, 212, 191, 0.14); border: 1px solid rgba(45, 212, 191, 0.35); color: var(--teal);
+    }
+    .split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
+    @media (max-width: 980px) { .split { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+      display: grid; gap: 14px;
+    }
+    .stage {
+      background: #060811; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 10px; display: flex; justify-content: center; align-items: center;
+    }
+    .stage svg { width: 100%; height: auto; border-radius: 8px; }
+    canvas { width: 100%; height: 84px; background: #060811; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    label { font-size: 13px; color: var(--muted); display: grid; gap: 5px; }
+    input[type="text"] {
+      background: #060811; color: #fff; border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 8px; padding: 8px 10px; font-size: 13px;
+    }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      cursor: pointer; border: none; border-radius: 10px; padding: 10px 16px;
+      font-size: 14px; font-weight: 700;
+    }
+    .btn-play { background: var(--teal); color: #041311; }
+    .btn-apply { background: var(--accent); color: #fff; }
+    .magnifier {
+      background: var(--panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .mag-title { font-size: 15px; font-weight: 800; color: var(--gold); }
+    .mag-sub { font-size: 13px; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      background: var(--panel); color: var(--muted); border: 1px solid rgba(255,255,255,0.1);
+      padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 700;
+    }
+    .tab.active { background: rgba(109, 94, 245, 0.28); color: #fff; border-color: var(--teal); }
+    .code-wrap {
+      display: grid; grid-template-columns: 38px 1fr; background: #060811;
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden;
+    }
+    .line-nums {
+      padding: 12px 6px; text-align: right; font-family: "JetBrains Mono", monospace; font-size: 13px;
+      color: #475569; background: #04060d; user-select: none; line-height: 1.5;
+    }
+    textarea {
+      width: 100%; min-height: 280px; background: transparent; color: #cbd5e1; border: none;
+      padding: 12px; font-family: "JetBrains Mono", monospace; font-size: 13px; line-height: 1.5; resize: vertical; outline: none;
+    }
+    .notes { font-size: 14px; color: #cbd5e1; }
+    .notes ul { padding-left: 20px; display: grid; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Qwen-SVG <span>Live Code</span> &amp; Motion Studio</h1>
+      <span class="pill">Scene + Part Tabs + Live Source + Sound</span>
+    </header>
+
+    <div class="split">
+      <div class="card">
+        <div class="stage" id="svgStage"></div>
+        <canvas id="waveCanvas" width="640" height="84"></canvas>
+        <div class="controls">
+          <label>Subtitle Text
+            <input id="captionInput" type="text" value="Midnight Studio · Pure SVG Animation + Click for Sound" />
+          </label>
+          <label>Character Hoodie Color
+            <input id="colorPicker" type="color" value="#6d5ef5" style="width:100%;height:36px;" />
+          </label>
+          <label>Sound Volume (<span id="gainVal">0</span> dB)
+            <input id="gainSlider" type="range" min="-10" max="6" step="1" value="0" />
+          </label>
+        </div>
+        <div class="btn-row">
+          <button class="btn-play" id="playBtn">&#9654; Play Studio Chime</button>
+          <button class="btn-apply" id="applyBtn">Apply Live Code Edits</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="magnifier">
+          <div>
+            <div class="mag-title" id="magTitle">01 Eyes · Gaze &amp; Blink</div>
+            <div class="mag-sub" id="magSub">Inspecting animated eye group inside &lt;g id="g-head"&gt;</div>
+          </div>
+          <span class="pill" id="magTag">kf_gaze</span>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" data-part="eyes">01 Eyes</button>
+          <button class="tab" data-part="bus">02 Bus</button>
+          <button class="tab" data-part="steam">03 Steam</button>
+          <button class="tab" data-part="sound">04 Sound</button>
+        </div>
+
+        <div class="code-wrap">
+          <div class="line-nums" id="lineNums">1</div>
+          <textarea id="xmlEditor" spellcheck="false">{{INITIAL_SVG}}</textarea>
+        </div>
+
+        <div class="notes">{{INSPECTOR_NOTES_HTML}}</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const editor = document.getElementById("xmlEditor");
+    const stage = document.getElementById("svgStage");
+    const lineNums = document.getElementById("lineNums");
+    const captionInput = document.getElementById("captionInput");
+    const colorPicker = document.getElementById("colorPicker");
+    const gainSlider = document.getElementById("gainSlider");
+    const gainVal = document.getElementById("gainVal");
+    const waveCanvas = document.getElementById("waveCanvas");
+
+    const PARTS = {
+      eyes: { title: "01 Eyes · Gaze & Blink", sub: "Inspecting animated eyes inside <g id='g-head'>", tag: "kf_gaze", search: "eye-gaze" },
+      bus: { title: "02 Bus · Night Street Drive", sub: "Inspecting <g id='g-bus'> crossing the window", tag: "kf_bus", search: "g-bus" },
+      steam: { title: "03 Steam · Coffee Mug Rise", sub: "Inspecting rising steam path above <g id='g-desk'>", tag: "kf_steam", search: "steam-up" },
+      sound: { title: "04 Sound · 16 kHz Pure-Code Chime", sub: "Inspecting <cosine> frames inside <audio>", tag: "q9 C-DCT", search: "<cosine" }
+    };
+
+    function updateLineNums() {
+      const lines = editor.value.split("\n").length;
+      lineNums.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join("<br>");
+    }
+
+    function renderSVG() {
+      stage.innerHTML = editor.value;
+      const sub = stage.querySelector("#subTxt");
+      if (sub) sub.textContent = captionInput.value;
+      const hoodie = stage.querySelector("#g-character path");
+      if (hoodie) hoodie.setAttribute("fill", colorPicker.value);
+      updateLineNums();
+    }
+
+    function decodeAudio(svgText, extraDb) {
+      const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+      const rate = 16000, win = 1024;
+      const frames = [];
+      doc.querySelectorAll("audio > g").forEach(g => {
+        const baseDb = Number(g.getAttribute("gainDb") || 0);
+        g.querySelectorAll("cosine").forEach(c => {
+          const at = parseFloat(c.getAttribute("at") || "0");
+          const offDb = Number(c.getAttribute("gainOffsetDb") || 0);
+          const bins = (c.getAttribute("bins") || "").trim().split(/\s+/).filter(Boolean).map(p => {
+            const [k, q] = p.split(":").map(Number);
+            return { k, q };
+          });
+          frames.push({ at, gainDb: baseDb + offDb + extraDb, bins });
+        });
+      });
+      const total = Math.ceil((Math.max(0.4, ...frames.map(f => f.at)) + 0.08) * rate);
+      const out = new Float32Array(total);
+      const hann = new Float32Array(win);
+      for (let n = 0; n < win; n++) hann[n] = Math.sin(Math.PI * (n + 0.5) / win);
+      frames.forEach(f => {
+        const start = Math.round(f.at * rate);
+        const gLin = Math.pow(10, f.gainDb / 20);
+        for (let n = 0; n < win && start + n < total; n++) {
+          let s = 0;
+          for (const { k, q } of f.bins) s += Math.sign(q) * gLin * Math.pow(Math.abs(q) / 9, 2) * Math.cos((Math.PI / win) * (n + 0.5 + win / 2) * (k + 0.5));
+          out[start + n] += s * hann[n];
+        }
+      });
+      let peak = 0;
+      for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+      if (peak > 0.001) for (let i = 0; i < out.length; i++) out[i] *= 0.85 / peak;
+      return { rate, samples: out };
+    }
+
+    function drawWave(samples) {
+      const ctx = waveCanvas.getContext("2d");
+      const w = waveCanvas.width, h = waveCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "#2dd4bf"; ctx.lineWidth = 2; ctx.beginPath();
+      const step = Math.max(1, Math.floor(samples.length / w));
+      for (let x = 0; x < w; x++) {
+        const y = (0.5 - (samples[x * step] || 0) * 0.42) * h;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = PARTS[btn.dataset.part];
+        document.getElementById("magTitle").textContent = p.title;
+        document.getElementById("magSub").textContent = p.sub;
+        document.getElementById("magTag").textContent = p.tag;
+        const pos = editor.value.indexOf(p.search);
+        if (pos >= 0) {
+          editor.focus();
+          editor.setSelectionRange(pos, pos + p.search.length);
+        }
+      });
+    });
+
+    let actx = null;
+    document.getElementById("playBtn").addEventListener("click", async () => {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!actx) actx = new AudioCtx();
+      if (actx.state === "suspended") await actx.resume();
+      const { rate, samples } = decodeAudio(editor.value, Number(gainSlider.value));
+      drawWave(samples);
+      const buf = actx.createBuffer(1, samples.length, rate);
+      buf.copyToChannel(samples, 0);
+      const src = actx.createBufferSource();
+      src.buffer = buf; src.connect(actx.destination); src.start();
+    });
+
+    document.getElementById("applyBtn").addEventListener("click", () => {
+      renderSVG();
+      drawWave(decodeAudio(editor.value, Number(gainSlider.value)).samples);
+    });
+    gainSlider.addEventListener("input", () => {
+      gainVal.textContent = gainSlider.value;
+      drawWave(decodeAudio(editor.value, Number(gainSlider.value)).samples);
+    });
+    captionInput.addEventListener("input", renderSVG);
+    colorPicker.addEventListener("input", renderSVG);
+
+    renderSVG();
+    drawWave(decodeAudio(editor.value, 0).samples);
+  </script>
+</body>
+</html>

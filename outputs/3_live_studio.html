@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qwen-SVG Live Code &amp; Motion Studio</title>
+  <style>
+    :root {
+      --bg: #070913; --surface: #0f1428; --panel: #090d1e; --border: rgba(109, 94, 245, 0.3);
+      --accent: #6d5ef5; --teal: #2dd4bf; --gold: #ffd400; --text: #f8fafc; --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 12% 10%, rgba(109, 94, 245, 0.16), transparent 45%), var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 24px; line-height: 1.5;
+    }
+    .wrap { max-width: 1360px; margin: 0 auto; display: grid; gap: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 22px;
+    }
+    h1 { font-size: 22px; font-weight: 800; }
+    h1 span { color: var(--gold); }
+    .pill {
+      font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+      background: rgba(45, 212, 191, 0.14); border: 1px solid rgba(45, 212, 191, 0.35); color: var(--teal);
+    }
+    .split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
+    @media (max-width: 980px) { .split { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+      display: grid; gap: 14px;
+    }
+    .stage {
+      background: #060811; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 10px; display: flex; justify-content: center; align-items: center;
+    }
+    .stage svg { width: 100%; height: auto; border-radius: 8px; }
+    canvas { width: 100%; height: 84px; background: #060811; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    label { font-size: 13px; color: var(--muted); display: grid; gap: 5px; }
+    input[type="text"] {
+      background: #060811; color: #fff; border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 8px; padding: 8px 10px; font-size: 13px;
+    }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      cursor: pointer; border: none; border-radius: 10px; padding: 10px 16px;
+      font-size: 14px; font-weight: 700;
+    }
+    .btn-play { background: var(--teal); color: #041311; }
+    .btn-apply { background: var(--accent); color: #fff; }
+    .magnifier {
+      background: var(--panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .mag-title { font-size: 15px; font-weight: 800; color: var(--gold); }
+    .mag-sub { font-size: 13px; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      background: var(--panel); color: var(--muted); border: 1px solid rgba(255,255,255,0.1);
+      padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 700;
+    }
+    .tab.active { background: rgba(109, 94, 245, 0.28); color: #fff; border-color: var(--teal); }
+    .code-wrap {
+      display: grid; grid-template-columns: 38px 1fr; background: #060811;
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden;
+    }
+    .line-nums {
+      padding: 12px 6px; text-align: right; font-family: "JetBrains Mono", monospace; font-size: 13px;
+      color: #475569; background: #04060d; user-select: none; line-height: 1.5;
+    }
+    textarea {
+      width: 100%; min-height: 280px; background: transparent; color: #cbd5e1; border: none;
+      padding: 12px; font-family: "JetBrains Mono", monospace; font-size: 13px; line-height: 1.5; resize: vertical; outline: none;
+    }
+    .notes { font-size: 14px; color: #cbd5e1; }
+    .notes ul { padding-left: 20px; display: grid; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Qwen-SVG <span>Live Code</span> &amp; Motion Studio</h1>
+      <span class="pill">Scene + Part Tabs + Live Source + Sound</span>
+    </header>
+
+    <div class="split">
+      <div class="card">
+        <div class="stage" id="svgStage"></div>
+        <canvas id="waveCanvas" width="640" height="84"></canvas>
+        <div class="controls">
+          <label>Subtitle Text
+            <input id="captionInput" type="text" value="Midnight Studio · Pure SVG Animation + Click for Sound" />
+          </label>
+          <label>Character Hoodie Color
+            <input id="colorPicker" type="color" value="#6d5ef5" style="width:100%;height:36px;" />
+          </label>
+          <label>Sound Volume (<span id="gainVal">0</span> dB)
+            <input id="gainSlider" type="range" min="-10" max="6" step="1" value="0" />
+          </label>
+        </div>
+        <div class="btn-row">
+          <button class="btn-play" id="playBtn">&#9654; Play Studio Chime</button>
+          <button class="btn-apply" id="applyBtn">Apply Live Code Edits</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="magnifier">
+          <div>
+            <div class="mag-title" id="magTitle">01 Eyes · Gaze &amp; Blink</div>
+            <div class="mag-sub" id="magSub">Inspecting animated eye group inside &lt;g id="g-head"&gt;</div>
+          </div>
+          <span class="pill" id="magTag">kf_gaze</span>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" data-part="eyes">01 Eyes</button>
+          <button class="tab" data-part="bus">02 Bus</button>
+          <button class="tab" data-part="steam">03 Steam</button>
+          <button class="tab" data-part="sound">04 Sound</button>
+        </div>
+
+        <div class="code-wrap">
+          <div class="line-nums" id="lineNums">1</div>
+          <textarea id="xmlEditor" spellcheck="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" onclick="playSceneAudio()" style="cursor:pointer">
+  <defs>
+    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#070d24"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="50%" cy="15%" r="80%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="screenGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="mugGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <clipPath id="winClip">
+      <rect x="85" y="55" width="560" height="270" rx="8"/>
+    </clipPath>
+    <style>
+      @keyframes kf_bus {
+        0% { transform: translateX(-180px); }
+        100% { transform: translateX(680px); }
+      }
+      @keyframes kf_gaze {
+        0%, 60%, 100% { transform: translate(0px, 0px); }
+        25%, 45% { transform: translate(2px, -3px); }
+      }
+      @keyframes kf_blink {
+        0%, 46%, 50%, 96%, 100% { transform: scaleY(1); }
+        48%, 98% { transform: scaleY(0.1); }
+      }
+      @keyframes kf_steam {
+        0% { transform: translateY(0px); opacity: 0.15; }
+        50% { transform: translateY(-14px); opacity: 0.85; }
+        100% { transform: translateY(-28px); opacity: 0; }
+      }
+      @keyframes kf_head {
+        0%, 100% { transform: rotate(0deg); }
+        50% { transform: rotate(-2.5deg); }
+      }
+      .bus-drive { animation: kf_bus 9s linear infinite; }
+      .eye-gaze { animation: kf_gaze 5s ease-in-out infinite; }
+      .eye-blink { transform-box: fill-box; transform-origin: center; animation: kf_blink 4.5s ease-in-out infinite; }
+      .steam-up { animation: kf_steam 2.8s ease-out infinite; }
+      .head-bob { transform-origin: 340px 265px; animation: kf_head 4.5s ease-in-out infinite; }
+    </style>
+  </defs>
+
+  <!-- Room Walls & Interior -->
+  <rect width="960" height="540" fill="#2a1d17"/>
+  <rect x="0" y="395" width="960" height="145" fill="#1c1310"/>
+
+  <!-- Window Night City & Passing Bus -->
+  <g id="g-window">
+    <rect x="75" y="45" width="580" height="290" rx="12" fill="#422c22" stroke="#5c3d2e" stroke-width="4"/>
+    <g clip-path="url(#winClip)">
+      <rect x="85" y="55" width="560" height="270" fill="url(#nightSky)"/>
+      <circle cx="560" cy="105" r="24" fill="#fef08a" opacity="0.85"/>
+      <!-- City Buildings -->
+      <rect x="95" y="135" width="70" height="140" fill="#0f172a"/>
+      <rect x="175" y="105" width="90" height="170" fill="#1e293b"/>
+      <rect x="280" y="150" width="75" height="125" fill="#0f172a"/>
+      <rect x="370" y="115" width="95" height="160" fill="#1e293b"/>
+      <rect x="480" y="140" width="85" height="135" fill="#0f172a"/>
+      <rect x="192" y="125" width="12" height="14" fill="#fde047" opacity="0.7"/>
+      <rect x="218" y="125" width="12" height="14" fill="#fde047" opacity="0.4"/>
+      <rect x="392" y="135" width="14" height="16" fill="#38bdf8" opacity="0.6"/>
+      <rect x="422" y="165" width="14" height="16" fill="#fde047" opacity="0.7"/>
+      <!-- Road -->
+      <rect x="85" y="272" width="560" height="53" fill="#111827"/>
+      <line x1="85" y1="298" x2="645" y2="298" stroke="#475569" stroke-width="3" stroke-dasharray="22 18"/>
+      <!-- Animated Bus -->
+      <g id="g-bus-lane" transform="translate(0, 224)">
+        <g id="g-bus" class="bus-drive">
+          <rect x="0" y="0" width="136" height="54" rx="10" fill="#f59e0b"/>
+          <rect x="12" y="10" width="24" height="18" rx="3" fill="#bae6fd"/>
+          <rect x="42" y="10" width="24" height="18" rx="3" fill="#bae6fd"/>
+          <rect x="72" y="10" width="24" height="18" rx="3" fill="#bae6fd"/>
+          <rect x="104" y="10" width="24" height="22" rx="4" fill="#e0f2fe"/>
+          <circle cx="28" cy="54" r="11" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
+          <circle cx="108" cy="54" r="11" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
+          <circle cx="134" cy="40" r="4" fill="#fef08a"/>
+        </g>
+      </g>
+    </g>
+    <!-- Window Mullions -->
+    <line x1="270" y1="55" x2="270" y2="325" stroke="#422c22" stroke-width="8"/>
+    <line x1="460" y1="55" x2="460" y2="325" stroke="#422c22" stroke-width="8"/>
+    <line x1="85" y1="190" x2="645" y2="190" stroke="#422c22" stroke-width="8"/>
+  </g>
+
+  <!-- Hanging Warm Lamps -->
+  <g id="g-lamps">
+    <line x1="210" y1="0" x2="210" y2="80" stroke="#1e293b" stroke-width="3"/>
+    <path d="M175 110 L195 80 H225 L245 110 Z" fill="#1e293b"/>
+    <ellipse cx="210" cy="110" rx="22" ry="6" fill="#fef08a"/>
+    <polygon points="175,110 245,110 295,335 125,335" fill="url(#lampGlow)"/>
+
+    <line x1="520" y1="0" x2="520" y2="80" stroke="#1e293b" stroke-width="3"/>
+    <path d="M485 110 L505 80 H535 L555 110 Z" fill="#1e293b"/>
+    <ellipse cx="520" cy="110" rx="22" ry="6" fill="#fef08a"/>
+    <polygon points="485,110 555,110 605,335 435,335" fill="url(#lampGlow)"/>
+  </g>
+
+  <!-- Bookshelf & Framed Poster on Right -->
+  <g id="g-shelf">
+    <rect x="695" y="70" width="95" height="125" rx="6" fill="#1e293b" stroke="#6d5ef5" stroke-width="3"/>
+    <circle cx="742" cy="125" r="24" fill="#2dd4bf" opacity="0.8"/>
+    <rect x="720" y="160" width="44" height="10" rx="4" fill="#ffd400"/>
+    <rect x="685" y="235" width="230" height="14" rx="3" fill="#4a3228"/>
+    <rect x="705" y="195" width="18" height="40" fill="#6d5ef5"/>
+    <rect x="726" y="200" width="16" height="35" fill="#2dd4bf"/>
+    <rect x="746" y="190" width="20" height="45" fill="#f59e0b"/>
+    <rect x="770" y="202" width="16" height="33" fill="#ec4899"/>
+  </g>
+
+  <!-- Studio Desk, Monitor & Steaming Mug -->
+  <g id="g-desk">
+    <rect x="60" y="370" width="840" height="28" rx="8" fill="#4a3228"/>
+    <rect x="495" y="245" width="175" height="110" rx="10" fill="url(#screenGlow)" stroke="#475569" stroke-width="4"/>
+    <rect x="572" y="355" width="22" height="16" fill="#334155"/>
+    <rect x="545" y="366" width="76" height="6" rx="3" fill="#475569"/>
+    <!-- Code lines on monitor -->
+    <line x1="515" y1="270" x2="585" y2="270" stroke="#6d5ef5" stroke-width="4" stroke-linecap="round"/>
+    <line x1="515" y1="286" x2="635" y2="286" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round"/>
+    <line x1="515" y1="302" x2="610" y2="302" stroke="#ffd400" stroke-width="4" stroke-linecap="round"/>
+    <line x1="515" y1="318" x2="565" y2="318" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+    <!-- Coffee Mug & Steam -->
+    <rect x="420" y="326" width="38" height="44" rx="6" fill="url(#mugGrad)"/>
+    <path d="M458 336 H468 Q476 336 476 346 Q476 356 468 356 H458" fill="none" stroke="#2dd4bf" stroke-width="4"/>
+    <path d="M432 316 Q426 302 436 290 M446 316 Q452 302 442 290" fill="none" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round" class="steam-up"/>
+  </g>
+
+  <!-- Animated Coder Character -->
+  <g id="g-character">
+    <!-- Torso -->
+    <path d="M275 370 L292 278 Q340 264 388 278 L405 370 Z" fill="#6d5ef5"/>
+    <!-- Head & Blinking Eyes -->
+    <g id="g-head" class="head-bob">
+      <circle cx="340" cy="212" r="52" fill="#fcd34d"/>
+      <path d="M288 205 Q292 145 342 148 Q392 146 392 202 Q370 176 340 178 Q310 176 288 205 Z" fill="#1e293b"/>
+      <g class="eye-blink">
+        <g class="eye-gaze">
+          <circle cx="322" cy="212" r="11" fill="#ffffff"/>
+          <circle cx="358" cy="212" r="11" fill="#ffffff"/>
+          <circle cx="325" cy="212" r="5" fill="#0f172a"/>
+          <circle cx="361" cy="212" r="5" fill="#0f172a"/>
+        </g>
+      </g>
+      <path d="M326 238 Q340 248 354 238" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- Editable Subtitles -->
+  <g id="g-subtitles">
+    <rect x="130" y="455" width="700" height="48" rx="12" fill="rgba(7, 9, 19, 0.85)" stroke="#6d5ef5" stroke-width="1.5"/>
+    <text id="subTxt" x="480" y="486" text-anchor="middle" fill="#ffd400" font-family="sans-serif" font-size="20" font-weight="700">Midnight Studio · Pure SVG Animation + Click for Sound</text>
+  </g>
+
+  <!-- Embedded CodeAudio -->
+  <audio rate="16000" windowMs="64" hopMs="32" profile="q9">
+    <g at="0.000s" gainDb="-2">
+      <cosine at="0.000s" gainOffsetDb="0" bins="67:8 134:4"/>
+      <cosine at="0.032s" gainOffsetDb="0" bins="67:9 134:5"/>
+      <cosine at="0.064s" gainOffsetDb="-1" bins="67:7 134:4"/>
+      <cosine at="0.128s" gainOffsetDb="0" bins="84:9 168:5"/>
+      <cosine at="0.160s" gainOffsetDb="0" bins="84:8 168:4"/>
+      <cosine at="0.224s" gainOffsetDb="0" bins="100:9 200:5"/>
+      <cosine at="0.256s" gainOffsetDb="-2" bins="100:7 200:3"/>
+    </g>
+  </audio>
+  <script type="application/ecmascript"><![CDATA[
+    let sceneCtx = null;
+    async function playSceneAudio() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!sceneCtx) sceneCtx = new AudioCtx();
+      if (sceneCtx.state === "suspended") await sceneCtx.resume();
+      const rate = 16000, win = 1024;
+      const frames = [];
+      document.querySelectorAll("audio > g").forEach(g => {
+        const baseDb = Number(g.getAttribute("gainDb") || 0);
+        g.querySelectorAll("cosine").forEach(c => {
+          const at = parseFloat(c.getAttribute("at") || "0");
+          const offDb = Number(c.getAttribute("gainOffsetDb") || 0);
+          const bins = c.getAttribute("bins").trim().split(/\s+/).map(p => {
+            const [k, q] = p.split(":").map(Number);
+            return { k, q };
+          });
+          frames.push({ at, gainDb: baseDb + offDb, bins });
+        });
+      });
+      const total = Math.ceil((Math.max(...frames.map(f => f.at)) + 0.08) * rate);
+      const out = new Float32Array(total);
+      const hann = new Float32Array(win);
+      for (let n = 0; n < win; n++) hann[n] = Math.sin(Math.PI * (n + 0.5) / win);
+      frames.forEach(f => {
+        const start = Math.round(f.at * rate);
+        const gLin = Math.pow(10, f.gainDb / 20);
+        for (let n = 0; n < win && start + n < total; n++) {
+          let s = 0;
+          for (const { k, q } of f.bins) s += Math.sign(q) * gLin * Math.pow(Math.abs(q) / 9, 2) * Math.cos((Math.PI / win) * (n + 0.5 + win / 2) * (k + 0.5));
+          out[start + n] += s * hann[n];
+        }
+      });
+      let peak = 0;
+      for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+      if (peak > 0.001) for (let i = 0; i < out.length; i++) out[i] *= 0.85 / peak;
+      const buf = sceneCtx.createBuffer(1, out.length, rate);
+      buf.copyToChannel(out, 0);
+      const src = sceneCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(sceneCtx.destination);
+      src.start();
+    }
+  ]]></script>
+</svg>
+</textarea>
+        </div>
+
+        <div class="notes"><ul><li><strong>Part Tabs:</strong> Click <code>01 Eyes</code>, <code>02 Bus</code>, <code>03 Steam</code>, or <code>04 Sound</code> to jump straight to that layer in the live code.</li><li><strong>Live Edits:</strong> Change the subtitle text, hoodie color, or sound volume on the left and watch the SVG update immediately.</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const editor = document.getElementById("xmlEditor");
+    const stage = document.getElementById("svgStage");
+    const lineNums = document.getElementById("lineNums");
+    const captionInput = document.getElementById("captionInput");
+    const colorPicker = document.getElementById("colorPicker");
+    const gainSlider = document.getElementById("gainSlider");
+    const gainVal = document.getElementById("gainVal");
+    const waveCanvas = document.getElementById("waveCanvas");
+
+    const PARTS = {
+      eyes: { title: "01 Eyes · Gaze & Blink", sub: "Inspecting animated eyes inside <g id='g-head'>", tag: "kf_gaze", search: "eye-gaze" },
+      bus: { title: "02 Bus · Night Street Drive", sub: "Inspecting <g id='g-bus'> crossing the window", tag: "kf_bus", search: "g-bus" },
+      steam: { title: "03 Steam · Coffee Mug Rise", sub: "Inspecting rising steam path above <g id='g-desk'>", tag: "kf_steam", search: "steam-up" },
+      sound: { title: "04 Sound · 16 kHz Pure-Code Chime", sub: "Inspecting <cosine> frames inside <audio>", tag: "q9 C-DCT", search: "<cosine" }
+    };
+
+    function updateLineNums() {
+      const lines = editor.value.split("\n").length;
+      lineNums.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join("<br>");
+    }
+
+    function renderSVG() {
+      stage.innerHTML = editor.value;
+      const sub = stage.querySelector("#subTxt");
+      if (sub) sub.textContent = captionInput.value;
+      const hoodie = stage.querySelector("#g-character path");
+      if (hoodie) hoodie.setAttribute("fill", colorPicker.value);
+      updateLineNums();
+    }
+
+    function decodeAudio(svgText, extraDb) {
+      const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+      const rate = 16000, win = 1024;
+      const frames = [];
+      doc.querySelectorAll("audio > g").forEach(g => {
+        const baseDb = Number(g.getAttribute("gainDb") || 0);
+        g.querySelectorAll("cosine").forEach(c => {
+          const at = parseFloat(c.getAttribute("at") || "0");
+          const offDb = Number(c.getAttribute("gainOffsetDb") || 0);
+          const bins = (c.getAttribute("bins") || "").trim().split(/\s+/).filter(Boolean).map(p => {
+            const [k, q] = p.split(":").map(Number);
+            return { k, q };
+          });
+          frames.push({ at, gainDb: baseDb + offDb + extraDb, bins });
+        });
+      });
+      const total = Math.ceil((Math.max(0.4, ...frames.map(f => f.at)) + 0.08) * rate);
+      const out = new Float32Array(total);
+      const hann = new Float32Array(win);
+      for (let n = 0; n < win; n++) hann[n] = Math.sin(Math.PI * (n + 0.5) / win);
+      frames.forEach(f => {
+        const start = Math.round(f.at * rate);
+        const gLin = Math.pow(10, f.gainDb / 20);
+        for (let n = 0; n < win && start + n < total; n++) {
+          let s = 0;
+          for (const { k, q } of f.bins) s += Math.sign(q) * gLin * Math.pow(Math.abs(q) / 9, 2) * Math.cos((Math.PI / win) * (n + 0.5 + win / 2) * (k + 0.5));
+          out[start + n] += s * hann[n];
+        }
+      });
+      let peak = 0;
+      for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+      if (peak > 0.001) for (let i = 0; i < out.length; i++) out[i] *= 0.85 / peak;
+      return { rate, samples: out };
+    }
+
+    function drawWave(samples) {
+      const ctx = waveCanvas.getContext("2d");
+      const w = waveCanvas.width, h = waveCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "#2dd4bf"; ctx.lineWidth = 2; ctx.beginPath();
+      const step = Math.max(1, Math.floor(samples.length / w));
+      for (let x = 0; x < w; x++) {
+        const y = (0.5 - (samples[x * step] || 0) * 0.42) * h;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = PARTS[btn.dataset.part];
+        document.getElementById("magTitle").textContent = p.title;
+        document.getElementById("magSub").textContent = p.sub;
+        document.getElementById("magTag").textContent = p.tag;
+        const pos = editor.value.indexOf(p.search);
+        if (pos >= 0) {
+          editor.focus();
+          editor.setSelectionRange(pos, pos + p.search.length);
+        }
+      });
+    });
+
+    let actx = null;
+    document.getElementById("playBtn").addEventListener("click", async () => {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!actx) actx = new AudioCtx();
+      if (actx.state === "suspended") await actx.resume();
+      const { rate, samples } = decodeAudio(editor.value, Number(gainSlider.value));
+      drawWave(samples);
+      const buf = actx.createBuffer(1, samples.length, rate);
+      buf.copyToChannel(samples, 0);
+      const src = actx.createBufferSource();
+      src.buffer = buf; src.connect(actx.destination); src.start();
+    });
+
+    document.getElementById("applyBtn").addEventListener("click", () => {
+      renderSVG();
+      drawWave(decodeAudio(editor.value, Number(gainSlider.value)).samples);
+    });
+    gainSlider.addEventListener("input", () => {
+      gainVal.textContent = gainSlider.value;
+      drawWave(decodeAudio(editor.value, Number(gainSlider.value)).samples);
+    });
+    captionInput.addEventListener("input", renderSVG);
+    colorPicker.addEventListener("input", renderSVG);
+
+    renderSVG();
+    drawWave(decodeAudio(editor.value, 0).samples);
+  </script>
+</body>
+</html>

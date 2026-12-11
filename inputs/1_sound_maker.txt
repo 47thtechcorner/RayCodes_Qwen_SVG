@@ -1,0 +1,3 @@
+Create a pleasant 3-note musical chime (like a clean notification sound) written purely in SVG code.
+- Make the chime loud, clear, and playable when clicked anywhere in a browser.
+- Include animated sound-bar visuals and a clean dark card design.

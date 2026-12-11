@@ -1,0 +1,8 @@
+assets/
+models/
+.venv/
+__pycache__/
+*.log
+.env
+.DS_Store
+Qwen-SVG-tech-report.pdf

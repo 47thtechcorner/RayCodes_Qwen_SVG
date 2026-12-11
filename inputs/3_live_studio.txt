@@ -1,0 +1,5 @@
+Build a beginner-friendly split-screen live code studio inspired by the Qwen-SVG demo:
+- Left side: Show the animated studio scene and a playable sound waveform.
+- Right side: Show clickable part tabs (Character, Window Bus, Lamps, Sound) and the live SVG source code with line numbers.
+- Let users edit the subtitle text, accent color, and sound volume live and hear the updated audio immediately.
+
